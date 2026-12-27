@@ -26,9 +26,10 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeSet, HashMap, HashSet},
     fs, io,
     path::{Path, PathBuf},
+    time::UNIX_EPOCH,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -401,12 +402,25 @@ fn plugin_folder(version_folder: &Path, name: &str) -> Result<PathBuf, DeliveryE
     Ok(folder)
 }
 
+/// The last-write time of a map folder, recorded so a sync can tell that its files changed
+/// without hashing every map file.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FolderStamp {
+    pub name: String,
+    /// Nanoseconds since the Unix epoch.
+    pub modified: u64,
+}
+
 /// What a map pack placed, kept beside the launcher's settings.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MapRecord {
     pub release: String,
     pub sequence: u64,
     pub files: Vec<FileEntry>,
+    /// Write times of the map folders holding `files`. A record written by an older launcher has
+    /// none, so it is checked once and then rewritten.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub folders: Vec<FolderStamp>,
 }
 
 impl MapRecord {
@@ -517,10 +531,12 @@ pub fn install_maps(
         .map(|entry| entry.path.to_ascii_lowercase())
         .collect();
     result.removed = remove_placed(maps_dir, &old.files, &listed);
+    let folders = folder_stamps(maps_dir, &placed).unwrap_or_default();
     MapRecord {
         release: manifest.release.clone(),
         sequence,
         files: placed,
+        folders,
     }
     .write(record_path)?;
     Ok(result)
@@ -563,9 +579,50 @@ pub struct MapSync {
     pub removed: Vec<String>,
 }
 
+/// The write time of `folder` below `maps_dir`, or `None` when it is missing, not a plain folder,
+/// or its time cannot be read.
+fn folder_stamp(maps_dir: &Path, folder: &str) -> Option<FolderStamp> {
+    let target = fsutil::resolve_below(maps_dir, folder).ok()?;
+    fsutil::ensure_no_reparse_below(maps_dir, &target).ok()?;
+    let metadata = fs::symlink_metadata(&target).ok()?;
+    if !metadata.is_dir() {
+        return None;
+    }
+    let nanos = metadata
+        .modified()
+        .ok()?
+        .duration_since(UNIX_EPOCH)
+        .ok()?
+        .as_nanos();
+    Some(FolderStamp {
+        name: folder.to_owned(),
+        modified: u64::try_from(nanos).ok()?,
+    })
+}
+
+/// The current write times of the distinct map folders of `files`.
+fn folder_stamps(maps_dir: &Path, files: &[FileEntry]) -> Option<Vec<FolderStamp>> {
+    let mut names = BTreeSet::new();
+    for entry in files {
+        names.insert(entry.path.split_once('/')?.0);
+    }
+    names
+        .into_iter()
+        .map(|name| folder_stamp(maps_dir, name))
+        .collect()
+}
+
+/// Each map folder the record placed files in still exists with the write time the record has, so
+/// its files have not been added, removed or renamed since (a file changed in place leaves the
+/// folder's time alone). A missing map folder fails immediately; no map file is read.
+fn record_complete(maps_dir: &Path, record: &MapRecord) -> bool {
+    folder_stamps(maps_dir, &record.files).is_some_and(|stamps| stamps == record.folders)
+}
+
 /// Brings the map packs of `game` in line with its signed map index, whichever channel is chosen:
-/// a wanted pack whose record names another release installs, and a pack the player removed or the
-/// index no longer lists goes. `records` is the folder of the records, one `<pack>.json` each.
+/// a wanted pack whose record names another release or whose map folders changed or went missing
+/// installs, and a pack the player removed or the index no longer lists goes. `records` is the
+/// folder of the records, one `<pack>.json` each.
 pub fn sync_maps(
     bucket: &dyn Bucket,
     keys: &ContentKeys,
@@ -584,9 +641,11 @@ pub fn sync_maps(
         .collect();
     for pack in &listed {
         let record = record_path(records, &pack.name);
-        if MapRecord::read(&record)
-            .is_some_and(|old| old.release == pack.release && old.sequence == pack.sequence)
-        {
+        if MapRecord::read(&record).is_some_and(|old| {
+            old.release == pack.release
+                && old.sequence == pack.sequence
+                && record_complete(maps_dir, &old)
+        }) {
             continue;
         }
         let manifest = read_manifest(bucket, keys, game, pack)?;
