@@ -389,6 +389,18 @@ export component LibraryView inherits Rectangle {
             text: @tr("Open folder");
             clicked => { Library.open-folder(root.page); }
         }
+        verify := GoButton {
+            x: Locale.end-x(browse.width + 8px, self.width, parent.width);
+            y: (parent.height - self.height) / 2;
+            visible: root.browsing;
+            width: self.preferred-width;
+            compact: true;
+            kind: "outline";
+            icon: "check";
+            enabled: !Workbench.map-checking && !Workbench.busy;
+            text: Workbench.map-checking ? @tr("Checking…") : @tr("Verify map files");
+            clicked => { Workbench.verify-maps(); }
+        }
         browse := Segmented {
             x: Locale.end-x(0px, self.width, parent.width);
             y: (parent.height - self.height) / 2;
@@ -482,12 +494,22 @@ export component LibraryView inherits Rectangle {
     }
 
     // Every map pack: the ones the playset loads, then the ones on offer it leaves off. A switch
-    // turns one on or off.
+    // turns one on or off. Verify reads every file of the loaded packs and downloads what is missing.
     if root.browsing: VerticalLayout {
         x: root.margin;
         y: header.y + header.height + 12px;
         width: parent.width - 2 * root.margin;
         height: self.preferred-height;
+        if Workbench.map-message != "": VerticalLayout {
+            padding-bottom: 8px;
+            Text {
+                text: Workbench.map-message;
+                horizontal-alignment: Locale.start;
+                color: Workbench.map-message-error ? Theme.danger-text : Theme.tan;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+        }
         for row in Workbench.map-packs: WorkbenchItem {
             item: row;
             last: false;

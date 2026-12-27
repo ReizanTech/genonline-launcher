@@ -396,7 +396,10 @@ pub fn spawn_sync(ui: &App, state: &State, then_play: bool) {
     let Some((setup, runtime)) = setup(state) else {
         return;
     };
-    ui.global::<Workbench>().set_busy(true);
+    let page = ui.global::<Workbench>();
+    page.set_map_message(SharedString::default());
+    page.set_map_message_error(false);
+    page.set_busy(true);
     let task = runtime.spawn_blocking(move || {
         let (bucket, keys) = packs::configured(&setup.delivery)?;
         setup.wanted(|wanted| store::sync(&bucket, &keys, &setup.targets(), wanted, &Cancel::new()))
@@ -425,6 +428,79 @@ pub fn spawn_sync(ui: &App, state: &State, then_play: bool) {
         if then_play {
             super::play::start_game(&ui, &state);
         }
+    });
+}
+
+/// Checks every file of the loaded map packs against its signed manifest off the UI thread and
+/// downloads what is missing, then lists the page again. Player-edited files stay as they are.
+pub fn verify_maps(ui: &App, state: &State) {
+    let Some((setup, runtime)) = setup(state) else {
+        return;
+    };
+    let page = ui.global::<Workbench>();
+    if page.get_map_checking() || page.get_busy() {
+        return;
+    }
+    let language = state.borrow().session.language;
+    page.set_map_checking(true);
+    page.set_busy(true);
+    page.set_map_message(SharedString::default());
+    page.set_map_message_error(false);
+    let task = runtime.spawn_blocking(move || {
+        let (bucket, keys) = packs::configured(&setup.delivery)?;
+        setup.wanted(|wanted| {
+            store::verify_maps(&bucket, &keys, &setup.targets(), wanted, &Cancel::new())
+        })
+    });
+    let (weak, state) = (ui.as_weak(), state.clone());
+    let _ = slint::spawn_local(async move {
+        let checked = task.await;
+        let Some(ui) = weak.upgrade() else { return };
+        let page = ui.global::<Workbench>();
+        page.set_map_checking(false);
+        page.set_busy(false);
+        match checked {
+            Ok(Ok(sync)) => {
+                let downloaded: usize = sync.installed.iter().map(|(_, done)| done.written).sum();
+                log::info(
+                    AREA,
+                    &format!(
+                        "Checked the map files: downloaded {downloaded}, removed {:?}",
+                        sync.removed
+                    ),
+                );
+                page.set_map_message(
+                    if downloaded == 0 {
+                        tr!(language, "Map files checked. Everything is in place.").to_owned()
+                    } else {
+                        tr!(
+                            language,
+                            "Map files checked. Missing files downloaded: {count}.",
+                            count = downloaded
+                        )
+                    }
+                    .into(),
+                );
+                page.set_map_message_error(false);
+            }
+            Ok(Err(error)) => {
+                log::warning(AREA, &format!("Could not check the map files: {error}"));
+                page.set_map_message(text::delivery_error_text(&error, language).into());
+                page.set_map_message_error(true);
+            }
+            Err(error) => {
+                log::warning(AREA, &format!("The map file check stopped: {error}"));
+                page.set_map_message(
+                    format!(
+                        "{} ({error})",
+                        tr!(language, "Could not check the map files.")
+                    )
+                    .into(),
+                );
+                page.set_map_message_error(true);
+            }
+        }
+        refresh(&ui, &state);
     });
 }
 
