@@ -426,15 +426,16 @@ fn a_map_pack_checks_its_files_on_every_sync() {
     );
     assert!(sync().installed.is_empty(), "complete again");
 
-    // A file the player changed is kept, not overwritten, and leaves the record.
-    fs::write(maps.join("Arena/Arena.tga"), b"my preview").unwrap();
+    // A file the player changed, even without changing its size, is kept, not overwritten,
+    // and leaves the record.
+    fs::write(maps.join("Arena/Arena.tga"), b"Preview").unwrap();
     let kept = sync();
     assert_eq!(kept.installed.len(), 1);
     assert_eq!(kept.installed[0].1.written, 0);
     assert_eq!(kept.installed[0].1.kept, ["Arena/Arena.tga"]);
     assert_eq!(
         fs::read(maps.join("Arena/Arena.tga")).unwrap(),
-        b"my preview"
+        b"Preview"
     );
     assert!(sync().installed.is_empty(), "the player's file is settled");
 }
