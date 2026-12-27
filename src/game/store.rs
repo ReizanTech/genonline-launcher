@@ -341,6 +341,29 @@ pub fn sync(
     Ok(synced)
 }
 
+/// Checks every file of the wanted map packs against the signed manifests, downloading only the
+/// files that are missing or damaged, and removes the map packs any profile no longer loads. The
+/// other store items are left to `sync`.
+pub fn verify_maps(
+    bucket: &dyn Bucket,
+    keys: &ContentKeys,
+    targets: &Targets,
+    wanted: &Wanted,
+    cancel: &Cancel,
+) -> Result<packs::MapSync, DeliveryError> {
+    let game = targets.game;
+    let wanted = |pack: &PackRef| wanted.kept(game, pack, targets.eos);
+    packs::verify_maps(
+        bucket,
+        keys,
+        game,
+        targets.maps_dir,
+        targets.map_records,
+        &wanted,
+        cancel,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

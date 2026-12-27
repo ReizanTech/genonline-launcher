@@ -462,6 +462,89 @@ fn a_map_pack_checks_its_folders_and_repairs_missing_files() {
     assert!(sync().installed.is_empty(), "complete again");
 }
 
+/// Verify reads every file of the loaded map packs instead of trusting the folder stamps: a
+/// complete pack downloads nothing, a player's edited file stays, and a missing file comes back
+/// even when the record still matches the folder time.
+#[test]
+fn verifying_map_packs_downloads_only_missing_files() {
+    let (dir, key) = (tempfile::tempdir().unwrap(), Key::generate());
+    let sign = |data: &[u8]| key.sign(data);
+    let keys = ContentKeys::parse(&[key.public()]).unwrap();
+    let out = dir.path().join("bucket");
+    let (maps, records) = (dir.path().join("Maps"), dir.path().join("records"));
+    let stage = dir.path().join("stage");
+    write(&stage.join("Arena/Arena.map"), b"arena");
+    write(&stage.join("Arena/Arena.tga"), b"preview");
+    publish::publish_pack(
+        &request(PackKind::Maps, "ladder", "1", &stage, &out),
+        Some(&sign),
+    )
+    .unwrap();
+    let sync = || {
+        packs::sync_maps(
+            &DirBucket(&out),
+            &keys,
+            Game::ZeroHour,
+            &maps,
+            &records,
+            &|_| true,
+            &Cancel::new(),
+        )
+        .unwrap()
+    };
+    let verify = || {
+        packs::verify_maps(
+            &DirBucket(&out),
+            &keys,
+            Game::ZeroHour,
+            &maps,
+            &records,
+            &|_| true,
+            &Cancel::new(),
+        )
+        .unwrap()
+    };
+    assert_eq!(sync().installed.len(), 1);
+
+    let checked = verify();
+    assert_eq!(checked.installed.len(), 1);
+    assert_eq!(checked.installed[0].1.written, 0);
+    assert!(checked.removed.is_empty());
+
+    // A file changed in place is the player's: verify keeps it and downloads nothing.
+    fs::write(maps.join("Arena/Arena.tga"), b"Preview").unwrap();
+    let checked = verify();
+    assert_eq!(checked.installed[0].1.written, 0);
+    assert_eq!(checked.installed[0].1.kept, ["Arena/Arena.tga"]);
+    assert_eq!(fs::read(maps.join("Arena/Arena.tga")).unwrap(), b"Preview");
+
+    // A missing file comes back even when the record holds the folder's current time, which
+    // would make the normal sync trust the folder and skip the pack.
+    fs::remove_file(maps.join("Arena/Arena.map")).unwrap();
+    let modified = fs::metadata(maps.join("Arena"))
+        .unwrap()
+        .modified()
+        .unwrap()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let record_file = records.join("ladder.json");
+    let mut json: serde_json::Value =
+        serde_json::from_slice(&fs::read(&record_file).unwrap()).unwrap();
+    json["folders"][0]["modified"] = serde_json::json!(u64::try_from(modified).unwrap());
+    fs::write(&record_file, serde_json::to_vec(&json).unwrap()).unwrap();
+    assert!(
+        sync().installed.is_empty(),
+        "normal sync trusts the folder time"
+    );
+    let checked = verify();
+    assert_eq!(checked.installed.len(), 1);
+    assert_eq!(checked.installed[0].1.written, 1);
+    assert_eq!(checked.installed[0].1.kept, ["Arena/Arena.tga"]);
+    assert_eq!(fs::read(maps.join("Arena/Arena.map")).unwrap(), b"arena");
+    assert_eq!(fs::read(maps.join("Arena/Arena.tga")).unwrap(), b"Preview");
+}
+
 /// A map pack has no channel and a data pack needs one, a name keeps its kind across indexes, and
 /// the live and the test patch can differ while the maps cannot.
 #[test]

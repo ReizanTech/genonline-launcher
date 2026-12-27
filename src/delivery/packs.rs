@@ -632,6 +632,34 @@ pub fn sync_maps(
     wanted: &dyn Fn(&PackRef) -> bool,
     cancel: &Cancel,
 ) -> Result<MapSync, DeliveryError> {
+    sync_maps_with(bucket, keys, game, maps_dir, records, wanted, cancel, false)
+}
+
+/// Checks every file of the wanted map packs against its signed manifest, ignoring the folder
+/// stamps of `sync_maps`: a missing file is downloaded again, a file the player changed stays as
+/// it is, and a pack the index no longer lists goes. Only the files that need it are downloaded.
+pub fn verify_maps(
+    bucket: &dyn Bucket,
+    keys: &ContentKeys,
+    game: Game,
+    maps_dir: &Path,
+    records: &Path,
+    wanted: &dyn Fn(&PackRef) -> bool,
+    cancel: &Cancel,
+) -> Result<MapSync, DeliveryError> {
+    sync_maps_with(bucket, keys, game, maps_dir, records, wanted, cancel, true)
+}
+
+fn sync_maps_with(
+    bucket: &dyn Bucket,
+    keys: &ContentKeys,
+    game: Game,
+    maps_dir: &Path,
+    records: &Path,
+    wanted: &dyn Fn(&PackRef) -> bool,
+    cancel: &Cancel,
+    force: bool,
+) -> Result<MapSync, DeliveryError> {
     let index = read_global_index(bucket, keys, game)?;
     let mut sync = MapSync::default();
     let listed: Vec<&PackRef> = index
@@ -641,11 +669,13 @@ pub fn sync_maps(
         .collect();
     for pack in &listed {
         let record = record_path(records, &pack.name);
-        if MapRecord::read(&record).is_some_and(|old| {
-            old.release == pack.release
-                && old.sequence == pack.sequence
-                && record_complete(maps_dir, &old)
-        }) {
+        if !force
+            && MapRecord::read(&record).is_some_and(|old| {
+                old.release == pack.release
+                    && old.sequence == pack.sequence
+                    && record_complete(maps_dir, &old)
+            })
+        {
             continue;
         }
         let manifest = read_manifest(bucket, keys, game, pack)?;

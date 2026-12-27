@@ -14,9 +14,14 @@ export global Workbench {
     in property <bool> offers-test;
     callback pick-channel(bool);
     // The map packs, which the Maps page shows apart from the add-ons: the ones the playset loads,
-    // and in its Browse the ones on offer that it does not.
+    // and in its Browse the ones on offer that it does not. `map-checking` is a full file check in
+    // progress, `map-message` its result and `map-message-error` whether that result is a failure.
     in property <[WorkbenchRow]> map-packs;
     in property <[WorkbenchRow]> map-offers;
+    in property <bool> map-checking;
+    in property <string> map-message;
+    in property <bool> map-message-error: false;
+    callback verify-maps();
     // Why the list is empty or could not be read. Empty hides it.
     in property <string> message;
     // A sync runs, so the buttons wait.

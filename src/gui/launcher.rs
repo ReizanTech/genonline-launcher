@@ -915,8 +915,10 @@ pub(crate) fn wire_launcher(ui: &App, state: &State) {
     let (weak, shared) = (ui.as_weak(), state.clone());
     ui.global::<Workbench>().on_opened(move || {
         if let Some(ui) = weak.upgrade() {
-            ui.global::<Workbench>()
-                .set_mods_message(SharedString::default());
+            let page = ui.global::<Workbench>();
+            page.set_mods_message(SharedString::default());
+            page.set_map_message(SharedString::default());
+            page.set_map_message_error(false);
             super::workbench_ui::refresh(&ui, &shared);
         }
     });
@@ -924,6 +926,12 @@ pub(crate) fn wire_launcher(ui: &App, state: &State) {
     ui.global::<Workbench>().on_toggle(move |name| {
         if let Some(ui) = weak.upgrade() {
             super::workbench_ui::toggle(&ui, &shared, name.as_str());
+        }
+    });
+    let (weak, shared) = (ui.as_weak(), state.clone());
+    ui.global::<Workbench>().on_verify_maps(move || {
+        if let Some(ui) = weak.upgrade() {
+            super::workbench_ui::verify_maps(&ui, &shared);
         }
     });
     // The channel switch of the page is Home's: it changes the same setting, then lists again.
