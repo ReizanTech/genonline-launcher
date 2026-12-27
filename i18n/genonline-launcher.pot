@@ -438,6 +438,10 @@ msgid "Copying your mods…"
 msgstr ""
 
 #: src/gui/workbench_ui.rs
+msgid "Could not check the map files."
+msgstr ""
+
+#: src/gui/workbench_ui.rs
 msgid "Could not delete {name}: {error}"
 msgstr ""
 
@@ -455,6 +459,14 @@ msgstr ""
 
 #: src/gui/workbench_ui.rs
 msgid "Loads {place} of {count}"
+msgstr ""
+
+#: src/gui/workbench_ui.rs
+msgid "Map files checked. Everything is in place."
+msgstr ""
+
+#: src/gui/workbench_ui.rs
+msgid "Map files checked. Missing files downloaded: {count}."
 msgstr ""
 
 #: src/gui/workbench_ui.rs
@@ -597,7 +609,7 @@ msgstr ""
 msgid "Check the game files to see whether extra INI files change the game."
 msgstr ""
 
-#: src/launcher/game_files.rs src/text/home_status.rs src/text/home_view/mod.rs src/text/labels.rs src/text/options_text.rs
+#: src/launcher/game_files.rs src/text/home_status.rs src/text/home_view/mod.rs src/text/labels.rs src/text/options_text.rs ui/screens/library.slint
 msgid "Checking…"
 msgstr ""
 
@@ -2551,6 +2563,10 @@ msgstr ""
 
 #: ui/screens/library.slint
 msgid "Skip"
+msgstr ""
+
+#: ui/screens/library.slint
+msgid "Verify map files"
 msgstr ""
 
 #: ui/screens/library.slint

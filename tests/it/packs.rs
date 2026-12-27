@@ -374,6 +374,90 @@ fn map_packs_follow_the_signed_index() {
     );
 }
 
+/// Verify reads every file of the loaded map packs instead of trusting the record: a complete pack
+/// downloads nothing, a player's edited file stays, and a missing file comes back only when verify
+/// runs, never from the normal sync.
+#[test]
+fn verifying_map_packs_downloads_only_missing_files() {
+    let (dir, key) = (tempfile::tempdir().unwrap(), Key::generate());
+    let sign = |data: &[u8]| key.sign(data);
+    let keys = ContentKeys::parse(&[key.public()]).unwrap();
+    let out = dir.path().join("bucket");
+    let (maps, records) = (dir.path().join("Maps"), dir.path().join("records"));
+    let stage = dir.path().join("stage");
+    write(&stage.join("Arena/Arena.map"), b"arena");
+    write(&stage.join("Arena/Arena.tga"), b"preview");
+    publish::publish_pack(
+        &request(PackKind::Maps, "ladder", "1", &stage, &out),
+        Some(&sign),
+    )
+    .unwrap();
+    let sync = || {
+        packs::sync_maps(
+            &DirBucket(&out),
+            &keys,
+            Game::ZeroHour,
+            &maps,
+            &records,
+            &|_| true,
+            &Cancel::new(),
+        )
+        .unwrap()
+    };
+    let verify = || {
+        packs::verify_maps(
+            &DirBucket(&out),
+            &keys,
+            Game::ZeroHour,
+            &maps,
+            &records,
+            &|_| true,
+            &Cancel::new(),
+        )
+        .unwrap()
+    };
+    assert_eq!(sync().installed.len(), 1);
+
+    let checked = verify();
+    assert_eq!(checked.installed.len(), 1);
+    assert_eq!(checked.installed[0].1.written, 0);
+    assert!(checked.removed.is_empty());
+
+    // A file changed in place is the player's: verify keeps it and downloads nothing.
+    fs::write(maps.join("Arena/Arena.tga"), b"Preview").unwrap();
+    let checked = verify();
+    assert_eq!(checked.installed[0].1.written, 0);
+    assert_eq!(checked.installed[0].1.kept, ["Arena/Arena.tga"]);
+    assert_eq!(fs::read(maps.join("Arena/Arena.tga")).unwrap(), b"Preview");
+
+    // A missing file stays missing on the normal sync, then verify brings only it back and keeps
+    // the player's edited file untouched.
+    fs::remove_file(maps.join("Arena/Arena.map")).unwrap();
+    assert!(
+        sync().installed.is_empty(),
+        "the normal sync does not repair map files"
+    );
+    let checked = verify();
+    assert_eq!(checked.installed.len(), 1);
+    assert_eq!(checked.installed[0].1.written, 1);
+    assert_eq!(checked.installed[0].1.kept, ["Arena/Arena.tga"]);
+    assert_eq!(fs::read(maps.join("Arena/Arena.map")).unwrap(), b"arena");
+    assert_eq!(fs::read(maps.join("Arena/Arena.tga")).unwrap(), b"Preview");
+
+    // The whole Maps folder deleted: verify brings every file back.
+    fs::remove_dir_all(&maps).unwrap();
+    assert!(sync().installed.is_empty(), "still no automatic repair");
+    let checked = verify();
+    assert_eq!(checked.installed.len(), 1);
+    assert_eq!(checked.installed[0].1.written, 2);
+    assert_eq!(fs::read(maps.join("Arena/Arena.map")).unwrap(), b"arena");
+    assert_eq!(
+        fs::read(maps.join("Arena/Arena.tga")).unwrap(),
+        b"preview"
+    );
+    assert!(verify().installed[0].1.written == 0);
+}
+
 /// A map pack has no channel and a data pack needs one, a name keeps its kind across indexes, and
 /// the live and the test patch can differ while the maps cannot.
 #[test]

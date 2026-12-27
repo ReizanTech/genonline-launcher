@@ -447,6 +447,10 @@ msgid "Copying your mods…"
 msgstr "جارٍ نسخ تعديلاتك…"
 
 #: src/gui/workbench_ui.rs
+msgid "Could not check the map files."
+msgstr "تعذّر فحص ملفات الخرائط."
+
+#: src/gui/workbench_ui.rs
 msgid "Could not delete {name}: {error}"
 msgstr "تعذّر حذف {name}: {error}"
 
@@ -465,6 +469,14 @@ msgstr "اكتب مسارًا بعد game: أو user:."
 #: src/gui/workbench_ui.rs
 msgid "Loads {place} of {count}"
 msgstr "يُحمَّل في الترتيب {place} من {count}"
+
+#: src/gui/workbench_ui.rs
+msgid "Map files checked. Everything is in place."
+msgstr "تم فحص ملفات الخرائط. كل شيء موجود."
+
+#: src/gui/workbench_ui.rs
+msgid "Map files checked. Missing files downloaded: {count}."
+msgstr "تم فحص ملفات الخرائط. تم تنزيل {count} من الملفات الناقصة."
 
 #: src/gui/workbench_ui.rs
 msgid "Map pack"
@@ -606,7 +618,7 @@ msgstr "رُفض إذن المسؤول. لم يتغيّر شيء."
 msgid "Check the game files to see whether extra INI files change the game."
 msgstr "افحص ملفات اللعبة لمعرفة ما إذا كانت ملفات INI إضافية تغيّر اللعبة."
 
-#: src/launcher/game_files.rs src/text/home_status.rs src/text/home_view/mod.rs src/text/labels.rs src/text/options_text.rs
+#: src/launcher/game_files.rs src/text/home_status.rs src/text/home_view/mod.rs src/text/labels.rs src/text/options_text.rs ui/screens/library.slint
 msgid "Checking…"
 msgstr "جارٍ الفحص…"
 
@@ -2589,6 +2601,10 @@ msgstr "ابحث عن اسم أو لاعب أو خريطة"
 #: ui/screens/library.slint
 msgid "Skip"
 msgstr "تخطي"
+
+#: ui/screens/library.slint
+msgid "Verify map files"
+msgstr "فحص ملفات الخرائط"
 
 #: ui/screens/library.slint
 msgid "{n} map"

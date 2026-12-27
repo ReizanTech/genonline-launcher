@@ -439,6 +439,10 @@ msgid "Copying your mods…"
 msgstr "Deine Mods werden kopiert…"
 
 #: src/gui/workbench_ui.rs
+msgid "Could not check the map files."
+msgstr "Die Kartendateien konnten nicht geprüft werden."
+
+#: src/gui/workbench_ui.rs
 msgid "Could not delete {name}: {error}"
 msgstr "{name} konnte nicht gelöscht werden: {error}"
 
@@ -457,6 +461,14 @@ msgstr "Gib nach game: oder user: einen Pfad an."
 #: src/gui/workbench_ui.rs
 msgid "Loads {place} of {count}"
 msgstr "Lädt als {place}. von {count}"
+
+#: src/gui/workbench_ui.rs
+msgid "Map files checked. Everything is in place."
+msgstr "Kartendateien geprüft. Alles ist vorhanden."
+
+#: src/gui/workbench_ui.rs
+msgid "Map files checked. Missing files downloaded: {count}."
+msgstr "Kartendateien geprüft. Fehlende Dateien heruntergeladen: {count}."
 
 #: src/gui/workbench_ui.rs
 msgid "Map pack"
@@ -598,7 +610,7 @@ msgstr "Die Administratorberechtigung wurde abgelehnt. Es wurde nichts geändert
 msgid "Check the game files to see whether extra INI files change the game."
 msgstr "Prüfe die Spieldateien, um zu sehen, ob zusätzliche INI-Dateien das Spiel verändern."
 
-#: src/launcher/game_files.rs src/text/home_status.rs src/text/home_view/mod.rs src/text/labels.rs src/text/options_text.rs
+#: src/launcher/game_files.rs src/text/home_status.rs src/text/home_view/mod.rs src/text/labels.rs src/text/options_text.rs ui/screens/library.slint
 msgid "Checking…"
 msgstr "Wird geprüft…"
 
@@ -2553,6 +2565,10 @@ msgstr "Name, Spieler oder Karte suchen"
 #: ui/screens/library.slint
 msgid "Skip"
 msgstr "Überspringen"
+
+#: ui/screens/library.slint
+msgid "Verify map files"
+msgstr "Kartendateien prüfen"
 
 #: ui/screens/library.slint
 msgid "{n} map"

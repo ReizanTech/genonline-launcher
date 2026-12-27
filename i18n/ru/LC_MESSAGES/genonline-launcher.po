@@ -441,6 +441,10 @@ msgid "Copying your mods…"
 msgstr "Копирование модов…"
 
 #: src/gui/workbench_ui.rs
+msgid "Could not check the map files."
+msgstr "Не удалось проверить файлы карт."
+
+#: src/gui/workbench_ui.rs
 msgid "Could not delete {name}: {error}"
 msgstr "Не удалось удалить {name}: {error}"
 
@@ -459,6 +463,14 @@ msgstr "Укажите путь после game: или user:."
 #: src/gui/workbench_ui.rs
 msgid "Loads {place} of {count}"
 msgstr "Загружается {place}-м из {count}"
+
+#: src/gui/workbench_ui.rs
+msgid "Map files checked. Everything is in place."
+msgstr "Файлы карт проверены. Всё на месте."
+
+#: src/gui/workbench_ui.rs
+msgid "Map files checked. Missing files downloaded: {count}."
+msgstr "Файлы карт проверены. Недостающие файлы загружены: {count}."
 
 #: src/gui/workbench_ui.rs
 msgid "Map pack"
@@ -600,7 +612,7 @@ msgstr "В правах администратора отказано. Ниче�
 msgid "Check the game files to see whether extra INI files change the game."
 msgstr "Проверьте файлы игры, чтобы узнать, не меняют ли игру лишние INI-файлы."
 
-#: src/launcher/game_files.rs src/text/home_status.rs src/text/home_view/mod.rs src/text/labels.rs src/text/options_text.rs
+#: src/launcher/game_files.rs src/text/home_status.rs src/text/home_view/mod.rs src/text/labels.rs src/text/options_text.rs ui/screens/library.slint
 msgid "Checking…"
 msgstr "Проверка…"
 
@@ -2562,6 +2574,10 @@ msgstr "Поиск по названию, игроку или карте"
 #: ui/screens/library.slint
 msgid "Skip"
 msgstr "Пропустить"
+
+#: ui/screens/library.slint
+msgid "Verify map files"
+msgstr "Проверить файлы карт"
 
 #: ui/screens/library.slint
 msgid "{n} map"
