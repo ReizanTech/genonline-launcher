@@ -374,11 +374,11 @@ fn map_packs_follow_the_signed_index() {
     );
 }
 
-/// A map pack whose files went missing from Maps, or were changed by the player, is checked
-/// against its record on every sync: missing files install again, and a player's change is kept
-/// and left out of the record.
+/// A map pack's record keeps the write time of every map folder it placed files in, so a sync
+/// compares folder times instead of hashing files: an in-place edit is not read, while a deleted
+/// file or the whole Maps folder makes the pack check and repair itself.
 #[test]
-fn a_map_pack_checks_its_files_on_every_sync() {
+fn a_map_pack_checks_its_folders_and_repairs_missing_files() {
     let (dir, key) = (tempfile::tempdir().unwrap(), Key::generate());
     let sign = |data: &[u8]| key.sign(data);
     let keys = ContentKeys::parse(&[key.public()]).unwrap();
@@ -406,13 +406,48 @@ fn a_map_pack_checks_its_files_on_every_sync() {
     };
     assert_eq!(sync().installed.len(), 1);
     assert!(sync().installed.is_empty(), "a complete pack is left alone");
+    let record_file = records.join("ladder.json");
+    let placed = MapRecord::read(&record_file).unwrap();
+    assert_eq!(placed.folders.len(), 1);
+    assert_eq!(placed.folders[0].name, "Arena");
 
-    // One file deleted: the next sync brings it back.
+    // A record of the previous launcher has no folder times: the first sync checks its files
+    // once and rewrites it without downloading them again.
+    let mut json: serde_json::Value =
+        serde_json::from_slice(&fs::read(&record_file).unwrap()).unwrap();
+    json.as_object_mut().unwrap().remove("folders");
+    fs::write(&record_file, serde_json::to_vec(&json).unwrap()).unwrap();
+    let migrated = sync();
+    assert_eq!(migrated.installed.len(), 1);
+    assert_eq!(migrated.installed[0].1.written, 0);
+    assert!(sync().installed.is_empty(), "the record is rewritten");
+
+    // A file the player changed in place leaves the folder time alone, so the sync does not read
+    // or hash map files and the change stays.
+    fs::write(maps.join("Arena/Arena.tga"), b"Preview").unwrap();
+    assert!(
+        sync().installed.is_empty(),
+        "an in-place edit does not trigger a scan"
+    );
+    assert_eq!(
+        fs::read(maps.join("Arena/Arena.tga")).unwrap(),
+        b"Preview"
+    );
+
+    // One file deleted: the folder time changes, so the next sync checks the pack, brings the file
+    // back, and keeps the player's changed file out of the record.
+    std::thread::sleep(std::time::Duration::from_millis(20));
     fs::remove_file(maps.join("Arena/Arena.map")).unwrap();
     let repaired = sync();
     assert_eq!(repaired.installed.len(), 1);
     assert_eq!(repaired.installed[0].1.written, 1);
+    assert_eq!(repaired.installed[0].1.kept, ["Arena/Arena.tga"]);
     assert_eq!(fs::read(maps.join("Arena/Arena.map")).unwrap(), b"arena");
+    assert_eq!(
+        fs::read(maps.join("Arena/Arena.tga")).unwrap(),
+        b"Preview"
+    );
+    assert!(sync().installed.is_empty(), "complete again");
 
     // The whole Maps folder deleted: every file comes back.
     fs::remove_dir_all(&maps).unwrap();
@@ -425,19 +460,6 @@ fn a_map_pack_checks_its_files_on_every_sync() {
         b"preview"
     );
     assert!(sync().installed.is_empty(), "complete again");
-
-    // A file the player changed, even without changing its size, is kept, not overwritten,
-    // and leaves the record.
-    fs::write(maps.join("Arena/Arena.tga"), b"Preview").unwrap();
-    let kept = sync();
-    assert_eq!(kept.installed.len(), 1);
-    assert_eq!(kept.installed[0].1.written, 0);
-    assert_eq!(kept.installed[0].1.kept, ["Arena/Arena.tga"]);
-    assert_eq!(
-        fs::read(maps.join("Arena/Arena.tga")).unwrap(),
-        b"Preview"
-    );
-    assert!(sync().installed.is_empty(), "the player's file is settled");
 }
 
 /// A map pack has no channel and a data pack needs one, a name keeps its kind across indexes, and
